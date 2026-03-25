@@ -1,0 +1,13 @@
+building_extractor/
+├── app.py
+├── extractor_engine.py
+├── requirements.txt
+├── static/
+│   ├── css/
+│   │   └── style.css
+│   ├── js/
+│   │   └── app.js
+│   └── sounds/
+├── templates/
+│   └── index.html
+└── uploads/

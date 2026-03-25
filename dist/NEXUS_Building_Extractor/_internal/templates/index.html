@@ -1,0 +1,1374 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>NEXUS // Building Area Extractor</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;500;600;700;800;900&family=Rajdhani:wght@300;400;500;600;700&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/socket.io/4.7.2/socket.io.js"></script>
+</head>
+<body>
+
+    <!-- Animated background -->
+    <div class="bg-grid"></div>
+    <div class="scanline"></div>
+    <div class="particles" id="particles"></div>
+
+    <!-- Top HUD bar -->
+    <header class="hud-bar">
+        <div class="hud-left">
+            <div class="logo-glow">
+                <span class="logo-icon">◇</span>
+                <span class="logo-text">NEXUS</span>
+            </div>
+            <div class="hud-divider"></div>
+            <span class="hud-subtitle">SYSTÈME D’EXTRACTION DE SURFACE DES BÂTIMENTS v3.7.1</span>
+        </div>
+        <div class="hud-right">
+            <div class="hud-indicator" style="margin-right: 20px; border-color: rgba(56, 189, 248, 0.4);">
+                <span style="color: var(--accent-blue); font-family: 'Share Tech Mono';">OPÉRATEUR: {{ username | upper }}</span>
+            </div>
+
+            <div class="hud-indicator" id="connectionIndicator">
+                <span class="indicator-dot"></span>
+                <span class="indicator-text">HORS LIGNE</span>
+            </div>
+
+            <button onclick="purgeSystemCache()" class="btn-cyber" style="padding: 5px 15px; margin-left: 15px; background: rgba(245, 158, 11, 0.1); border-color: var(--accent-orange);">
+                <span class="btn-text" style="color: var(--accent-orange);">⚡ PURGER LE CACHE</span>
+            </button>
+            
+            <div class="hud-clock" id="hudClock">00:00:00</div>
+
+            <a href="/logout" class="btn-cyber" style="padding: 5px 15px; margin-left: 15px; text-decoration: none;">
+                <span class="btn-text" style="color: #EF4444;">⏻ DÉCONNEXION</span>
+            </a>
+        </div>
+    </header>
+
+    <!-- Main container -->
+    <main class="main-container">
+
+        <!-- Left sidebar - Navigation -->
+        <nav class="sidebar">
+            <div class="nav-section">
+                <div class="nav-label">MODULES</div>
+                <button class="nav-btn active" data-panel="upload" onclick="switchPanel('upload')">
+                    <span class="nav-icon">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+                            <polyline points="17 8 12 3 7 8"/>
+                            <line x1="12" y1="3" x2="12" y2="15"/>
+                        </svg>
+                    </span>
+                    <span class="nav-name">IMPORTATION DE DONNÉES</span>
+                    <span class="nav-status" id="navUploadStatus">—</span>
+                </button>
+                <button class="nav-btn" data-panel="specificlookup" onclick="switchPanel('specificlookup')">
+                    <span class="nav-icon">⚲</span>
+                    <span class="nav-name">RECHERCHE PAR DÉPARTEMENT</span>
+                    <span class="nav-status" id="navSpecificStatus">—</span>
+                </button>
+                <button class="nav-btn" data-panel="syndicfilter" onclick="switchPanel('syndicfilter')">
+                    <span class="nav-icon">⚲</span>
+                    <span class="nav-name">FILTRE « SYNDIC »</span>
+                    <span class="nav-status" id="navSyndicStatus">—</span>
+                </button>
+                <button class="nav-btn" data-panel="config" onclick="switchPanel('config')">
+                    <span class="nav-icon">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <circle cx="12" cy="12" r="3"/>
+                            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+                        </svg>
+                    </span>
+                    <span class="nav-name">CONFIGURATION</span>
+                    <span class="nav-status">—</span>
+                </button>
+                <button class="nav-btn" data-panel="process" onclick="switchPanel('process')">
+                    <span class="nav-icon">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <polygon points="5 3 19 12 5 21 5 3"/>
+                        </svg>
+                    </span>
+                    <span class="nav-name">TRAITEMENT</span>
+                    <span class="nav-status" id="navProcessStatus">—</span>
+                </button>
+                <button class="nav-btn" data-panel="phone" onclick="switchPanel('phone')">
+                    <span class="nav-icon">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/>
+                        </svg>
+                    </span>
+                    <span class="nav-name">RECHERCHE TÉLÉPHONE</span>
+                    <span class="nav-status" id="navPhoneStatus">—</span>
+                </button>
+                <button class="nav-btn" data-panel="phonegather" onclick="switchPanel('phonegather')">
+                    <span class="nav-icon">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <rect x="3" y="3" width="18" height="18" rx="2" ry="2"/>
+                            <line x1="9" y1="3" x2="9" y2="21"/>
+                            <path d="M13 8h4"/><path d="M13 12h4"/><path d="M13 16h4"/>
+                        </svg>
+                    </span>
+                    <span class="nav-name">COLLECTE TÉLÉPHONE</span>
+                    <span class="nav-status" id="navPhoneGatherStatus">—</span>
+                </button>
+                <button class="nav-btn" data-panel="siret" onclick="switchPanel('siret')">
+                    <span class="nav-icon">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M3 21h18"/>
+                            <path d="M5 21V7l7-4 7 4v14"/>
+                            <path d="M9 21v-6h6v6"/>
+                            <path d="M9 9h.01"/><path d="M15 9h.01"/>
+                            <path d="M9 13h.01"/><path d="M15 13h.01"/>
+                        </svg>
+                    </span>
+                    <span class="nav-name">RECHERCHE SIRET</span>
+                    <span class="nav-status" id="navSiretStatus">—</span>
+                </button>
+                <button class="nav-btn" data-panel="siretindv" onclick="switchPanel('siretindv')">
+                    <span class="nav-icon">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect>
+                            <line x1="3" y1="9" x2="21" y2="9"></line>
+                            <line x1="9" y1="21" x2="9" y2="9"></line>
+                        </svg>
+                    </span>
+                    <span class="nav-name">SIRET (RECHERCHE INDIVIDUELLE)</span>
+                    <span class="nav-status" id="navSiretIndvStatus">—</span>
+                </button>
+                <button class="nav-btn" data-panel="namesearch" onclick="switchPanel('namesearch')">
+                    <span class="nav-icon">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <circle cx="11" cy="11" r="8"/>
+                            <line x1="21" y1="21" x2="16.65" y2="16.65"/>
+                        </svg>
+                    </span>
+                    <span class="nav-name">RECHERCHE PAR NOM</span>
+                    <span class="nav-status" id="navNameStatus">—</span>
+                </button>
+                <button class="nav-btn" data-panel="emailintel" onclick="switchPanel('emailintel')">
+                    <span class="nav-icon">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/>
+                            <polyline points="22,6 12,13 2,6"/>
+                        </svg>
+                    </span>
+                    <span class="nav-name">INTELLIGENCE EMAIL</span>
+                    <span class="nav-status" id="navEmailStatus">—</span>
+                </button>
+                <button class="nav-btn" data-panel="emailintel2" onclick="switchPanel('emailintel2')">
+                    <span class="nav-icon">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/>
+                            <polyline points="22,6 12,13 2,6"/>
+                            <line x1="15" y1="18" x2="21" y2="12"/>
+                            <line x1="21" y1="18" x2="15" y2="12"/>
+                        </svg>
+                    </span>
+                    <span class="nav-name">INTELLIGENCE EMAIL 2</span>
+                    <span class="nav-status" id="navEmail2Status">—</span>
+                </button>
+                <button class="nav-btn" data-panel="postal" onclick="switchPanel('postal')">
+                    <span class="nav-icon">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path>
+                            <circle cx="12" cy="10" r="3"></circle>
+                        </svg>
+                    </span>
+                    <span class="nav-name">RECHERCHE POSTALE</span>
+                    <span class="nav-status" id="navPostalStatus">—</span>
+                </button>
+                <button class="nav-btn" data-panel="results" onclick="switchPanel('results')">
+                    <span class="nav-icon">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <line x1="18" y1="20" x2="18" y2="10"/>
+                            <line x1="12" y1="20" x2="12" y2="4"/>
+                            <line x1="6" y1="20" x2="6" y2="14"/>
+                        </svg>
+                    </span>
+                    <span class="nav-name">RÉSULTATS</span>
+                    <span class="nav-status" id="navResultsStatus">—</span>
+                </button>
+            </div>
+
+            <div class="nav-section">
+                <div class="nav-label">SYSTÈME</div>
+                <div class="sys-stats">
+                    <div class="sys-stat">
+                        <span class="sys-label">ENTREPRISES</span>
+                        <span class="sys-value" id="sysCompanies">0</span>
+                    </div>
+                    <div class="sys-stat">
+                        <span class="sys-label">TRAITÉS</span>
+                        <span class="sys-value" id="sysProcessed">0</span>
+                    </div>
+                    <div class="sys-stat">
+                        <span class="sys-label">CORRESPONDANCES</span>
+                        <span class="sys-value" id="sysMatched">0</span>
+                    </div>
+                </div>
+            </div>
+        </nav>
+
+        <!-- Content area -->
+        <div class="content-area">
+
+            <!-- PANEL: Upload -->
+            <section class="panel active" id="panel-upload">
+                <div class="panel-header">
+                    <div class="panel-title">
+                        <span class="title-accent">01</span>
+                        <h2>IMPORTATION DE DONNÉES</h2>
+                    </div>
+                    <div class="panel-badge">MODULE READY</div>
+                </div>
+
+                <div class="card glow-card">
+                    <div class="card-inner">
+                        <div class="upload-zone" id="uploadZone">
+                            <div class="upload-icon-container">
+                                <div class="upload-ring"></div>
+                                <div class="upload-ring ring-2"></div>
+                                <span class="upload-icon">⬆</span>
+                            </div>
+                            <h3>DÉPOSEZ VOTRE FICHIER EXCEL ICI</h3>
+                            <p>ou cliquez pour parcourir • Formats .xlsx et .xls pris en charge</p>
+                            <input type="file" id="fileInput" accept=".xlsx,.xls" hidden>
+                            <button class="btn-cyber" onclick="document.getElementById('fileInput').click()">
+                                <span class="btn-text">SÉLECTIONNER UN FICHIER</span>
+                                <span class="btn-glitch"></span>
+                            </button>
+                        </div>
+
+                        <div class="upload-result hidden" id="uploadResult">
+                            <div class="result-header">
+                                <span class="result-icon">✓</span>
+                                <div>
+                                    <h3 id="uploadedFileName">—</h3>
+                                    <p id="uploadedFileInfo">—</p>
+                                </div>
+                            </div>
+
+                            <div class="data-columns" id="dataColumns"></div>
+
+                            <div class="preview-table-wrapper">
+                                <table class="data-table" id="previewTable">
+                                    <thead id="previewHead"></thead>
+                                    <tbody id="previewBody"></tbody>
+                                </table>
+                            </div>
+
+                            <div class="column-badges" id="columnBadges"></div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <section class="panel" id="panel-specificlookup">
+                <div class="panel-header">
+                    <div class="panel-title">
+                        <span class="title-accent">01b</span>
+                        <h2>RECHERCHE SPÉCIFIQUE</h2>
+                    </div>
+                    <div class="panel-badge">GÉNÉRATEUR DE LEADS</div>
+                </div>
+
+                <div class="card glow-card" style="border-color: var(--accent-purple);">
+                    <div class="card-inner">
+                        <div class="phone-info">
+                            <p>Récupère les données de l'API du gouvernement français pour les gestionnaires immobiliers (NAF : 68.32A) et les formate pour le moteur Phone Gather.</p>
+                            
+                            <p style="color: var(--accent-orange); text-transform: uppercase; margin-top: 12px; font-weight: 500; font-size: 0.9em; line-height: 1.4; border-left: 2px solid var(--accent-orange); padding-left: 10px;">
+                                PS : Les prospects prioritaires contiennent des mots-clés comme « syndique » ou « gestion », indiquant des gestionnaires immobiliers professionnels adaptés aux appels à frais virés. Les prospects standards sont généralement des sociétés holding privées (SCI, Indivision) et des propriétaires privés.
+                            </p>
+                        </div>
+
+                        <div class="input-group" style="margin: 20px 0;">
+                            <label style="color: var(--accent-purple);">DÉPARTEMENTS CIBLES (séparés par des virgules)</label>
+                            <input type="text" id="deptInput" class="cyber-input" placeholder="e.g. 75, 69, 13" style="border-color: rgba(139, 92, 246, 0.5);">
+                            <div style="display: flex; gap: 10px; margin-top: 10px;">
+                                <button class="btn-cyber btn-small" onclick="document.getElementById('deptInput').value='75, 69, 13, 31, 06, 33, 44, 59, 34, 67'">TOP 10 DES DÉPARTEMENTS</button>
+                                <button class="btn-cyber btn-small" onclick="document.getElementById('deptInput').value='01,02,03,04,05,06,07,08,09,10,11,12,13,14,15,16,17,18,19,2A,2B,21,22,23,24,25,26,27,28,29,30,31,32,33,34,35,36,37,38,39,40,41,42,43,44,45,46,47,48,49,50,51,52,53,54,55,56,57,58,59,60,61,62,63,64,65,66,67,68,69,70,71,72,73,74,75,76,77,78,79,80,81,82,83,84,85,86,87,88,89,90,91,92,93,94,95'">TOUS (96) DÉPARTEMENTS</button>
+                            </div>
+                        </div>
+
+                        <div class="process-controls">
+                            <button class="btn-cyber btn-large" id="btnStartSpecificLookup" onclick="startSpecificLookup()" style="background: rgba(139, 92, 246, 0.1); border-color: var(--accent-purple);">
+                                <span class="btn-text" style="color: var(--accent-purple);">► PROSPECTS D'EXTRACTION ET DE FILTRATION</span>
+                            </button>
+                        </div>
+
+                        <div class="progress-container hidden" id="specificlookupProgressContainer">
+                            <div class="progress-header">
+                                <span id="specificlookupProgressLabel" style="color: var(--accent-purple);">EXTRACTION...</span>
+                                <span id="specificlookupProgressPercent" style="color: var(--accent-purple);">0%</span>
+                            </div>
+                            <div class="progress-bar-track">
+                                <div class="progress-bar-fill" id="specificlookupProgressBarFill" style="background: var(--accent-purple); box-shadow: 0 0 10px var(--accent-purple);"></div>
+                            </div>
+                        </div>
+
+                        <div class="terminal" id="specificlookupTerminal">
+                            <div class="terminal-body" id="specificlookupTerminalBody">
+                                <div class="terminal-line system">[SYSTÈME] En attente de la contribution du département...</div>
+                            </div>
+                        </div>
+
+                        <div class="live-metrics" id="specificlookupMetrics">
+                            <div class="metric-card"><div class="metric-value" id="specificlookupMetricTotal">0</div><div class="metric-label">DÉPARTEMENTS SCANNEDÉS</div></div>
+                            <div class="metric-card success"><div class="metric-value" id="specificlookupMetricFound">0</div><div class="metric-label">PROSPECTS BRUTS</div></div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+
+            <section class="panel" id="panel-syndicfilter">
+                <div class="panel-header">
+                    <div class="panel-title">
+                        <span class="title-accent">01c</span>
+                        <h2>FILTRE « SYNDIC »</h2>
+                    </div>
+                    <div class="panel-badge" style="color: var(--accent-green); border-color: var(--accent-green);">HORS LIGNE LEAD SORTER</div>
+                </div>
+
+                <div class="card glow-card" style="border-color: var(--accent-green);">
+                    <div class="card-inner">
+                        <div class="phone-info">
+                            <p>Importez une base de données brute exportée. NEXUS analysera son contenu à la recherche de mots-clés syndicaux et les triera en prospects hautement prioritaires, adaptés au moteur de collecte téléphonique.</p>
+                        </div>
+
+                        <div class="upload-zone" id="syndicUploadZone" style="border-color: rgba(16, 185, 129, 0.4); margin: 25px 0;">
+                            <input type="file" id="syndicFileInput" accept=".xlsx, .xls, .csv" hidden>
+                            <div class="upload-icon" style="color: var(--accent-green);">
+                                <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                                    <polyline points="17 8 12 3 7 8"></polyline>
+                                    <line x1="12" y1="3" x2="12" y2="15"></line>
+                                </svg>
+                            </div>
+                            <h3 style="color: var(--text-bright);">GLISSEZ-DÉPOSER LES DONNÉES BRUTES ICI</h3>
+                            <p style="color: var(--text-dim);">ou cliquez pour parcourir (.xlsx, .csv)</p>
+                            <div id="syndicUploadStatus" style="margin-top: 10px; color: var(--accent-green); font-weight: bold;"></div>
+                        </div>
+
+                        <div class="process-controls">
+                            <button class="btn-cyber btn-large" id="btnStartSyndicFilter" onclick="startSyndicFilter()" style="background: rgba(16, 185, 129, 0.1); border-color: var(--accent-green);">
+                                <span class="btn-text" style="color: var(--accent-green);">► FILTER LEADS</span>
+                            </button>
+                        </div>
+
+                        <div class="progress-container hidden" id="syndicfilterProgressContainer">
+                            <div class="progress-header">
+                                <span id="syndicfilterProgressLabel" style="color: var(--accent-green);">FILTERING...</span>
+                                <span id="syndicfilterProgressPercent" style="color: var(--accent-green);">0%</span>
+                            </div>
+                            <div class="progress-bar-track">
+                                <div class="progress-bar-fill" id="syndicfilterProgressBarFill" style="background: var(--accent-green); box-shadow: 0 0 10px var(--accent-green);"></div>
+                            </div>
+                        </div>
+
+                        <div class="terminal" id="syndicfilterTerminal">
+                            <div class="terminal-body" id="syndicfilterTerminalBody">
+                                <div class="terminal-line system">[SYSTÈME] En attente de téléchargement de fichier et commande de filtrage...</div>
+                            </div>
+                        </div>
+
+                        <div class="live-metrics" id="syndicfilterMetrics">
+                            <div class="metric-card"><div class="metric-value" id="syndicfilterMetricTotal">0</div><div class="metric-label">NOMBRE TOTAL DE LIGNES</div></div>
+                            <div class="metric-card success"><div class="metric-value" id="syndicfilterMetricFound">0</div><div class="metric-label">HAUTE PRIORITÉ</div></div>
+                            <div class="metric-card danger"><div class="metric-value" id="syndicfilterMetricStandard">0</div><div class="metric-label">STANDARD (NON-SYNDIQUE)</div></div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- PANEL: Configure -->
+            <section class="panel" id="panel-config">
+                <div class="panel-header">
+                    <div class="panel-title">
+                        <span class="title-accent">02</span>
+                        <h2>CONFIGURATION</h2>
+                    </div>
+                    <div class="panel-badge">PARAMÈTRES</div>
+                </div>
+
+                <div class="config-grid">
+                    <div class="card glow-card">
+                        <div class="card-inner">
+                            <!-- Geocoding card -->
+                            <div class="card-header-mini">
+                                <span class="card-icon">
+                                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                        <circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/>
+                                        <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/>
+                                    </svg>
+                                </span>
+                                <h3>GÉOCODAGE</h3>
+                            </div>
+                            <div class="config-field">
+                                <label>Moteur de Géocodage</label>
+                                <select id="cfgGeocoder" class="input-cyber">
+                                    <option value="nominatim">Nominatim (Gratuit / OSM)</option>
+                                    <option value="google">API Google Maps (payante)</option>
+                                </select>
+                            </div>
+                            <div class="config-field">
+                                <label>Délai de l'API (secondes)</label>
+                                <div class="range-wrapper">
+                                    <input type="range" id="cfgDelay" min="1" max="10" value="2" class="range-cyber">
+                                    <span class="range-value" id="cfgDelayVal">2s</span>
+                                </div>
+                            </div>
+                            <div class="config-field">
+                                <label>Code du pays</label>
+                                <input type="text" id="cfgCountry" value="fr" class="input-cyber" placeholder="e.g. fr, de, us">
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="card glow-card">
+                        <div class="card-inner">
+                            <!-- Building Detection card -->
+                            <div class="card-header-mini">
+                                <span class="card-icon">
+                                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                        <rect x="4" y="2" width="16" height="20" rx="2" ry="2"/>
+                                        <path d="M9 22v-4h6v4"/><line x1="8" y1="6" x2="10" y2="6"/>
+                                        <line x1="14" y1="6" x2="16" y2="6"/><line x1="8" y1="10" x2="10" y2="10"/>
+                                        <line x1="14" y1="10" x2="16" y2="10"/><line x1="8" y1="14" x2="10" y2="14"/>
+                                        <line x1="14" y1="14" x2="16" y2="14"/>
+                                    </svg>
+                                </span>
+                                <h3>DÉTECTION DE BÂTIMENTS</h3>
+                            </div>
+                            <div class="config-field">
+                                <label>Rayon de recherche (mètres)</label>
+                                <div class="range-wrapper">
+                                    <input type="range" id="cfgRadius" min="50" max="1000" value="200" step="50" class="range-cyber">
+                                    <span class="range-value" id="cfgRadiusVal">200m</span>
+                                </div>
+                            </div>
+                            <div class="config-field">
+                                <label>Sélection du bâtiment</label>
+                                <select id="cfgSelection" class="input-cyber">
+                                    <option value="Best match only">Meilleure correspondance uniquement</option>
+                                    <option value="All buildings in radius">Tous les bâtiments dans le rayon</option>
+                                </select>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="card glow-card">
+                        <div class="card-inner">
+                            <!-- Matching Priorities card -->
+                            <div class="card-header-mini">
+                                <span class="card-icon">
+                                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                        <circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/>
+                                        <circle cx="12" cy="12" r="2"/>
+                                    </svg>
+                                </span>
+                                <h3>PRIORITÉS CORRESPONDANTES</h3>
+                            </div>
+                            <div class="matching-priority-list">
+                                <div class="priority-item">
+                                    <span class="priority-rank">1</span>
+                                    <span class="priority-icon">
+                                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/></svg>
+                                    </span>
+                                    <span>Numéro de téléphone</span>
+                                    <span class="priority-score">100%</span>
+                                </div>
+                                <div class="priority-item">
+                                    <span class="priority-rank">2</span>
+                                    <span class="priority-icon">
+                                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></svg>
+                                    </span>
+                                    <span>Adresse email</span>
+                                    <span class="priority-score">90%</span>
+                                </div>
+                                <div class="priority-item">
+                                    <span class="priority-rank">3</span>
+                                    <span class="priority-icon">
+                                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+                                    </span>
+                                    <span>Nom de l'entreprise</span>
+                                    <span class="priority-score">50%</span>
+                                </div>
+                                <div class="priority-item">
+                                    <span class="priority-rank">4</span>
+                                    <span class="priority-icon">
+                                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
+                                    </span>
+                                    <span>Proximité</span>
+                                    <span class="priority-score">Variable</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- PANEL: Process (Address-based) -->
+            <section class="panel" id="panel-process">
+                <div class="panel-header">
+                    <div class="panel-title">
+                        <span class="title-accent">03</span>
+                        <h2>TRAITEMENT DES ADRESSES</h2>
+                    </div>
+                    <div class="panel-badge" id="processStatusBadge">ATTENDRE</div>
+                </div>
+
+                <div class="card glow-card">
+                    <div class="card-inner">
+                        <div class="process-controls">
+                            <button class="btn-cyber btn-large btn-go" id="btnStartProcess" onclick="startProcessing('address')">
+                                <span class="btn-text">► DÉMARRER L'EXTRACTION</span>
+                            </button>
+                            <button class="btn-cyber btn-large btn-stop hidden" id="btnStopProcess">
+                                <span class="btn-text">■ ARRÊT</span>
+                            </button>
+                        </div>
+
+                        <!-- Progress bar -->
+                        <div class="progress-container" id="progressContainer">
+                            <div class="progress-header">
+                                <span id="progressLabel">INITIALISATION...</span>
+                                <span id="progressPercent">0%</span>
+                            </div>
+                            <div class="progress-bar-track">
+                                <div class="progress-bar-fill" id="progressBarFill"></div>
+                                <div class="progress-bar-glow" id="progressBarGlow"></div>
+                            </div>
+                            <div class="progress-stats">
+                                <span>ETA: <b id="etaDisplay">—</b></span>
+                                <span>Vitesse: <b id="speedDisplay">—</b></span>
+                            </div>
+                        </div>
+
+                        <!-- Live log terminal -->
+                        <div class="terminal" id="terminal">
+                            <div class="terminal-header">
+                                <span class="terminal-dot red"></span>
+                                <span class="terminal-dot yellow"></span>
+                                <span class="terminal-dot green"></span>
+                                <span class="terminal-title">JOURNAL D'EXTRACTION EN DIRECT</span>
+                            </div>
+                            <div class="terminal-body" id="terminalBody">
+                                <div class="terminal-line system">
+                                    [SYSTÈME] En attente de commande. Chargez les données et appuyez sur DÉMARRER.
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Live metrics -->
+                        <div class="live-metrics" id="liveMetrics">
+                            <div class="metric-card">
+                                <div class="metric-value" id="metricTotal">0</div>
+                                <div class="metric-label">TOTALE</div>
+                            </div>
+                            <div class="metric-card success">
+                                <div class="metric-value" id="metricSuccess">0</div>
+                                <div class="metric-label">SUCCÈS</div>
+                            </div>
+                            <div class="metric-card warning">
+                                <div class="metric-value" id="metricPhone">0</div>
+                                <div class="metric-label">PHONE MATCH</div>
+                            </div>
+                            <div class="metric-card info">
+                                <div class="metric-value" id="metricEmail">0</div>
+                                <div class="metric-label">EMAIL MATCH</div>
+                            </div>
+                            <div class="metric-card danger">
+                                <div class="metric-value" id="metricFailed">0</div>
+                                <div class="metric-label">FAILED</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- PANEL: Phone Lookup -->
+            <section class="panel" id="panel-phone">
+                <div class="panel-header">
+                    <div class="panel-title">
+                        <span class="title-accent">04</span>
+                        <h2>RECHERCHE TÉLÉPHONE</h2>
+                    </div>
+                    <div class="panel-badge" id="phoneBadge">RECHERCHE EN TEMPS RÉEL</div>
+                </div>
+
+                <div class="card glow-card">
+                    <div class="card-inner">
+                        <div class="phone-info">
+                            <div class="info-box">
+                                <span class="info-icon">
+                                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                        <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/>
+                                    </svg>
+                                </span>
+                                <p>Saisissez un numéro de téléphone français pour effectuer une recherche sur <b>OpenStreetMap</b> 
+                                    et le <b>Registre du Commerce et des Sociétés</b>.Résultats : nom de l’entreprise, SIRET, adresse, 
+                                    surface du bâtiment, adresse e-mail et toutes les métadonnées disponibles.Aucun fichier à 
+                                    télécharger : les résultats s’affichent instantanément ci-dessous.</p>
+                            </div>
+                        </div>
+
+                        <!-- Search input area -->
+                        <div class="phone-search-bar" style="flex-direction: column; align-items: stretch; gap: 8px;">
+                            <div style="display: flex; justify-content: flex-end; align-items: center; gap: 8px; margin-bottom: 4px;">
+                                <span id="lblMapsMono" style="font-family: var(--font-mono); font-size: 10px; color: var(--accent-cyan); transition: var(--transition);">MONO (1ST RESULTAT)</span>
+                                <label class="switch-cyber">
+                                    <input type="checkbox" id="mapsModeToggle">
+                                    <span class="slider round"></span>
+                                </label>
+                                <span id="lblMapsAll" style="font-family: var(--font-mono); font-size: 10px; color: var(--text-dim); transition: var(--transition);">TOUS LES RÉSULTATS</span>
+                            </div>
+                            
+                            <div style="display: flex; gap: 12px; align-items: stretch;">
+                                <div class="search-input-wrapper" style="flex: 1;">
+                                    <textarea id="phoneSearchInput" class="postal-input" placeholder="Paste address here to extract Google Maps data..."></textarea>
+                                </div>
+                                <button id="btnPhoneSearch" class="btn-cyber" onclick="phoneSearch()" style="min-width: 160px;">
+                                    <span class="btn-text">DONNÉES DE CARTES DE SYNCHRONISATION</span>
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Searching spinner (hidden by default) -->
+                        <div class="phone-searching hidden" id="phoneSearching">
+                            <div class="search-spinner"></div>
+                            <span id="phoneSearchStatus">Recherche dans le registre OSM et des sociétés...</span>
+                        </div>
+
+                        <!-- Results cards (hidden by default) -->
+                        <div class="phone-results-area hidden" id="phoneResultsArea">
+                            <div class="phone-results-header">
+                                <h3 id="phoneResultTitle">RÉSULTATS DE LA RECHERCHE</h3>
+                                <span class="phone-result-badge" id="phoneResultBadge">—</span>
+                            </div>
+
+                            <div class="phone-results-grid" id="phoneResultsGrid">
+                                <!-- Dynamically populated -->
+                            </div>
+                        </div>
+
+                        <!-- Search history log -->
+                        <div class="terminal" id="phoneTerminal">
+                            <div class="terminal-header">
+                                <span class="terminal-dot red"></span>
+                                <span class="terminal-dot yellow"></span>
+                                <span class="terminal-dot green"></span>
+                                <span class="terminal-title">JOURNAL DE RECHERCHE TÉLÉPHONIQUE</span>
+                                <button class="terminal-clear-btn" onclick="clearTerminal('phoneTerminalBody')" title="Clear log">✕</button>
+                            </div>
+                            <div class="terminal-body" id="phoneTerminalBody">
+                                <div class="terminal-line system">
+                                    [SYSTÈME] Prêt. Saisissez un numéro de téléphone et appuyez sur RECHERCHER.
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Cumulative stats -->
+                        <div class="live-metrics" id="phoneMetrics">
+                            <div class="metric-card">
+                                <div class="metric-value" id="phoneMetricSearches">0</div>
+                                <div class="metric-label">RECHERCHES</div>
+                            </div>
+                            <div class="metric-card success">
+                                <div class="metric-value" id="phoneMetricFound">0</div>
+                                <div class="metric-label">TROUVÉE</div>
+                            </div>
+                            <div class="metric-card warning">
+                                <div class="metric-value" id="phoneMetricPartial">0</div>
+                                <div class="metric-label">PARTIELLE</div>
+                            </div>
+                            <div class="metric-card danger">
+                                <div class="metric-value" id="phoneMetricFailed">0</div>
+                                <div class="metric-label">INTROUVABLE</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <section class="panel" id="panel-phonegather">
+                <div class="panel-header">
+                    <div class="panel-title">
+                        <span class="title-accent">04b</span>
+                        <h2>COLLECTE TÉLÉPHONE</h2>
+                    </div>
+                    <div class="panel-badge">PONT DES CARTES EN VRAC</div>
+                </div>
+
+                <div class="card glow-card">
+                    <div class="card-inner">
+                        <div class="phone-info">
+                            <div class="info-box">
+                                <span class="info-icon">
+                                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                        <rect x="3" y="3" width="18" height="18" rx="2" ry="2"/>
+                                        <line x1="9" y1="3" x2="9" y2="21"/>
+                                        <path d="M13 8h4"/><path d="M13 12h4"/><path d="M13 16h4"/>
+                                    </svg>
+                                </span>
+                                <p>Version groupée du pont Google Maps. Utilise la colonne <b>adresse</b> de votre fichier Excel 
+                                    importé,parcourt chaque adresse et extrait <b>toutes les entités correspondantes</b> sur Google 
+                                    Maps (mode TOUT).Génère un rapport Excel très stylisé, regroupé par adresse.</p>
+                            </div>
+                        </div>
+
+                        <div class="process-controls">
+                            <button class="btn-cyber btn-large btn-go" id="btnStartPhoneGather" onclick="startProcessing('phonegather')">
+                                <span class="btn-text">► LANCEMENT DE LA COLLECTE DES NUMÉROS DE TÉLÉPHONE</span>
+                            </button>
+                        </div>
+
+                        <div class="progress-container hidden" id="phonegatherProgressContainer">
+                            <div class="progress-header">
+                                <span id="phonegatherProgressLabel">RASSEMBLEMENT...</span>
+                                <span id="phonegatherProgressPercent">0%</span>
+                            </div>
+                            <div class="progress-bar-track">
+                                <div class="progress-bar-fill" id="phonegatherProgressBarFill"></div>
+                                <div class="progress-bar-glow" id="phonegatherProgressBarGlow"></div>
+                            </div>
+                        </div>
+
+                        <div class="terminal" id="phonegatherTerminal">
+                            <div class="terminal-header">
+                                <span class="terminal-dot red"></span>
+                                <span class="terminal-dot yellow"></span>
+                                <span class="terminal-dot green"></span>
+                                <span class="terminal-title">COLLECTE TÉLÉPHONE LOG</span>
+                            </div>
+                            <div class="terminal-body" id="phonegatherTerminalBody">
+                                <div class="terminal-line system">
+                                    [SYSTÈME] Téléchargez un fichier avec une colonne d'adresse, puis appuyez sur DÉMARRER.
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="live-metrics" id="phonegatherMetrics">
+                            <div class="metric-card">
+                                <div class="metric-value" id="phonegatherMetricTotal">0</div>
+                                <div class="metric-label">NOMBRE TOTAL D'ADRESSES</div>
+                            </div>
+                            <div class="metric-card success">
+                                <div class="metric-value" id="phonegatherMetricFound">0</div>
+                                <div class="metric-label">CARTES EXTRACTÉES</div>
+                            </div>
+                            <div class="metric-card danger">
+                                <div class="metric-value" id="phonegatherMetricFailed">0</div>
+                                <div class="metric-label">ADRESSES DÉFAILLANTES</div>
+                            </div>
+                        </div>
+
+                        <div class="divider" style="margin: 30px 0; border-bottom: 1px solid var(--border-color); opacity: 0.3;"></div>
+
+                        <div class="process-controls">
+                            <button class="btn-cyber btn-large" id="btnEnhancePhoneGather" onclick="enhancePhoneGather()" style="border-color: var(--accent-purple); box-shadow: 0 0 10px rgba(139, 92, 246, 0.2);">
+                                <span class="btn-text" style="color: var(--accent-purple);">⚡ AMÉLIORER LA RECHERCHE (SIRET & ZONE)</span>
+                            </button>
+                        </div>
+
+                        <div class="progress-container hidden" id="phonegatherEnhanceProgressContainer">
+                            <div class="progress-header">
+                                <span id="phonegatherEnhanceProgressLabel" style="color: var(--accent-purple);">CARTES D'AMÉLIORATION...</span>
+                                <span id="phonegatherEnhanceProgressPercent" style="color: var(--accent-purple);">0%</span>
+                            </div>
+                            <div class="progress-bar-track">
+                                <div class="progress-bar-fill" id="phonegatherEnhanceProgressBarFill" style="background: var(--accent-purple); box-shadow: 0 0 10px var(--accent-purple);"></div>
+                            </div>
+                        </div>
+
+                        <div class="terminal" id="phonegatherEnhanceTerminal">
+                            <div class="terminal-header" style="border-bottom-color: rgba(139, 92, 246, 0.3);">
+                                <span class="terminal-dot" style="background: var(--accent-purple);"></span>
+                                <span class="terminal-title" style="color: var(--accent-purple);">JOURNAL DE RECHERCHE INVERSE</span>
+                            </div>
+                            <div class="terminal-body" id="phonegatherEnhanceTerminalBody" style="min-height: 150px;">
+                                <div class="terminal-line system">
+                                    [SYSTÈME] Exécutez d'abord la collecte initiale. Cliquez ensuite sur Améliorer pour croiser les données.
+                                </div>
+                            </div>
+                        </div>
+
+                    </div>
+                </div>
+            </section>
+
+
+            <!-- PANEL: SIRET Lookup -->
+            <section class="panel" id="panel-siret">
+                <div class="panel-header">
+                    <div class="panel-title">
+                        <span class="title-accent">05</span>
+                        <h2>RECHERCHE SIRET</h2>
+                    </div>
+                    <div class="panel-badge">GOVT API</div>
+                </div>
+
+                <div class="card glow-card">
+                    <div class="card-inner">
+                        <div class="phone-info">
+                            <div class="info-box">
+                                <span class="info-icon">
+                                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                        <path d="M3 21h18"/><path d="M5 21V7l7-4 7 4v14"/>
+                                        <path d="M9 21v-6h6v6"/>
+                                    </svg>
+                                </span>
+                                <p>Interroge l'<b>API du gouvernement français</b> (recherche-entreprises.api.gouv.fr) en utilisant les numéros SIRET/SIREN.
+                                Résultats : dénomination sociale, adresse du siège social, code NAF, nombre d'employés, date de création, statut de siège et coordonnées.</p>
+                            </div>
+                        </div>
+
+                        <div class="process-controls">
+                            <button class="btn-cyber btn-large btn-go" id="btnStartSiret" onclick="startProcessing('siret_lookup')">
+                                <span class="btn-text">► COMMENCER LA RECHERCHE SIRET</span>
+                            </button>
+                        </div>
+
+                        <div class="progress-container hidden" id="siretProgressContainer">
+                            <div class="progress-header">
+                                <span id="siretProgressLabel">DEMANDE...</span>
+                                <span id="siretProgressPercent">0%</span>
+                            </div>
+                            <div class="progress-bar-track">
+                                <div class="progress-bar-fill" id="siretProgressBarFill"></div>
+                                <div class="progress-bar-glow" id="siretProgressBarGlow"></div>
+                            </div>
+                        </div>
+
+                        <div class="terminal" id="siretTerminal">
+                            <div class="terminal-header">
+                                <span class="terminal-dot red"></span>
+                                <span class="terminal-dot yellow"></span>
+                                <span class="terminal-dot green"></span>
+                                <span class="terminal-title">RECHERCHE SIRET LOG</span>
+                            </div>
+                            <div class="terminal-body" id="siretTerminalBody">
+                                <div class="terminal-line system">
+                                    [SYSTÈME] Téléchargez un fichier avec une colonne SIRET, puis appuyez sur DÉMARRER.
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="live-metrics" id="siretMetrics">
+                            <div class="metric-card">
+                                <div class="metric-value" id="siretMetricTotal">0</div>
+                                <div class="metric-label">TOTALE</div>
+                            </div>
+                            <div class="metric-card success">
+                                <div class="metric-value" id="siretMetricFound">0</div>
+                                <div class="metric-label">TROUVÉE</div>
+                            </div>
+                            <div class="metric-card warning">
+                                <div class="metric-value" id="siretMetricBuilding">0</div>
+                                <div class="metric-label">AVEC BÂTIMENT</div>
+                            </div>
+                            <div class="metric-card info">
+                                <div class="metric-value" id="siretMetricNoCoords">0</div>
+                                <div class="metric-label">AUCUNE COORDONNÉE</div>
+                            </div>
+                            <div class="metric-card danger">
+                                <div class="metric-value" id="siretMetricFailed">0</div>
+                                <div class="metric-label">INTROUVABLE</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <section class="panel" id="panel-siretindv">
+                <div class="panel-header">
+                    <div class="panel-title">
+                        <span class="title-accent">05b</span>
+                        <h2>RECHERCHE INDIVIDUELLE SIRET</h2>
+                    </div>
+                    <div class="panel-badge">RECHERCHE EN TEMPS RÉEL</div>
+                </div>
+
+                <div class="card glow-card">
+                    <div class="card-inner">
+                        <div class="phone-info">
+                            <div class="info-box">
+                                <span class="info-icon">
+                                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                        <rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect>
+                                        <line x1="3" y1="9" x2="21" y2="9"></line>
+                                        <line x1="9" y1="21" x2="9" y2="9"></line>
+                                    </svg>
+                                </span>
+                                <p>Saisissez un numéro <b>SIREN</b> à 9 chiffres ou un numéro <b>SIRET</b> à 14 chiffres pour 
+                                    interroger le registre du commerce français. Récupère instantanément les métadonnées complètes 
+                                    de l'entreprise et tente de mesurer la surface du bâtiment.</p>
+                            </div>
+                        </div>
+
+                        <div class="">
+                            <div class="seaphone-search-barrch-input-wrapper">
+                                <span class="search-prefix">🏢</span>
+                                <input type="text" id="siretIndvSearchInput" class="input-cyber phone-input" 
+                                       placeholder="Enter SIRET or SIREN..." 
+                                       maxlength="20" autocomplete="off">
+                            </div>
+                            <button class="btn-cyber btn-large btn-go" id="btnSiretIndvSearch" onclick="siretIndvSearch()">
+                                <span class="btn-text">RECHERCHER SIRET</span>
+                            </button>
+                        </div>
+
+                        <div class="phone-searching hidden" id="siretIndvSearching">
+                            <div class="search-spinner"></div>
+                            <span id="siretIndvSearchStatus">Interrogation du registre...</span>
+                        </div>
+
+                        <div class="phone-results-area hidden" id="siretIndvResultsArea">
+                            <div class="phone-results-header">
+                                <h3 id="siretIndvResultTitle">PROFIL DE L'ENTITÉ</h3>
+                                <span class="phone-result-badge" id="siretIndvResultBadge">—</span>
+                            </div>
+
+                            <div class="phone-results-grid" id="siretIndvResultsGrid">
+                                </div>
+                        </div>
+
+                        <div class="terminal" id="siretIndvTerminal" style="margin-top: 24px;">
+                            <div class="terminal-header">
+                                <span class="terminal-dot red"></span>
+                                <span class="terminal-dot yellow"></span>
+                                <span class="terminal-dot green"></span>
+                                <span class="terminal-title">JOURNAL DE RECHERCHE SIRET</span>
+                                <button class="terminal-clear-btn" onclick="clearTerminal('siretIndvTerminalBody')" title="Clear log">✕</button>
+                            </div>
+                            <div class="terminal-body" id="siretIndvTerminalBody">
+                                <div class="terminal-line system">
+                                    [SYSTÈME] Prêt. Veuillez saisir un numéro SIRET pour commencer.
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+
+            <!-- PANEL: Name Search -->
+            <section class="panel" id="panel-namesearch">
+                <div class="panel-header">
+                    <div class="panel-title">
+                        <span class="title-accent">06</span>
+                        <h2>COMPANY RECHERCHE PAR NOM</h2>
+                    </div>
+                    <div class="panel-badge">GOVT API</div>
+                </div>
+
+                <div class="card glow-card">
+                    <div class="card-inner">
+                        <div class="phone-info">
+                            <div class="info-box">
+                                <span class="info-icon">
+                                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                        <circle cx="11" cy="11" r="8"/>
+                                        <line x1="21" y1="21" x2="16.65" y2="16.65"/>
+                                    </svg>
+                                </span>
+                                <p>Recherche dans le <b>Registre du Commerce et des Sociétés</b> par nom d'entreprise. Trouve les 
+                                    entreprises correspondantes et fournit les informations suivantes :SIRET, SIREN, adresse légale, 
+                                    code d'activité (NAF), forme juridique, nombre d'employés, date de création.</p>
+                            </div>
+                        </div>
+
+                        <div class="process-controls">
+                            <button class="btn-cyber btn-large btn-go" id="btnStartName" onclick="startProcessing('name_search')">
+                                <span class="btn-text">► DÉMARRER LA RECHERCHE PAR NOM</span>
+                            </button>
+                        </div>
+
+                        <div class="progress-container hidden" id="nameProgressContainer">
+                            <div class="progress-header">
+                                <span id="nameProgressLabel">RECHERCHE...</span>
+                                <span id="nameProgressPercent">0%</span>
+                            </div>
+                            <div class="progress-bar-track">
+                                <div class="progress-bar-fill" id="nameProgressBarFill"></div>
+                                <div class="progress-bar-glow" id="nameProgressBarGlow"></div>
+                            </div>
+                        </div>
+
+                        <div class="terminal" id="nameTerminal">
+                            <div class="terminal-header">
+                                <span class="terminal-dot red"></span>
+                                <span class="terminal-dot yellow"></span>
+                                <span class="terminal-dot green"></span>
+                                <span class="terminal-title">RECHERCHE PAR NOM LOG</span>
+                            </div>
+                            <div class="terminal-body" id="nameTerminalBody">
+                                <div class="terminal-line system">
+                                    [SYSTÈME] Téléchargez un fichier avec une colonne company_name, puis appuyez sur DÉMARRER.
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="live-metrics" id="nameMetrics">
+                            <div class="metric-card">
+                                <div class="metric-value" id="nameMetricTotal">0</div>
+                                <div class="metric-label">TOTALE</div>
+                            </div>
+                            <div class="metric-card success">
+                                <div class="metric-value" id="nameMetricFound">0</div>
+                                <div class="metric-label">TROUVÉE</div>
+                            </div>
+                            <div class="metric-card warning">
+                                <div class="metric-value" id="nameMetricBuilding">0</div>
+                                <div class="metric-label">AVEC BÂTIMENT</div>
+                            </div>
+                            <div class="metric-card info">
+                                <div class="metric-value" id="nameMetricNoCoords">0</div>
+                                <div class="metric-label">AUCUNE COORDONNÉE</div>
+                            </div>
+                            <div class="metric-card danger">
+                                <div class="metric-value" id="nameMetricFailed">0</div>
+                                <div class="metric-label">INTROUVABLE</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+
+            <!-- PANEL: Email Intelligence -->
+            <section class="panel" id="panel-emailintel">
+                <div class="panel-header">
+                    <div class="panel-title">
+                        <span class="title-accent">07</span>
+                        <h2>RENSEIGNEMENTS PAR E-MAIL</h2>
+                    </div>
+                    <div class="panel-badge">MULTI-SOURCE</div>
+                </div>
+
+                <div class="card glow-card">
+                    <div class="card-inner">
+                        <div class="phone-info">
+                            <div class="info-box">
+                                <span class="info-icon">
+                                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                        <path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/>
+                                        <polyline points="22,6 12,13 2,6"/>
+                                    </svg>
+                                </span>
+                                <p>Analyse les adresses e-mail pour en extraire des informations : <b>classification des 
+                                    domaines</b> (gratuit vs personnalisé), recoupe les données avec le registre du 
+                                    commerce français pour identifier l’entreprise associée, puis récupère l’emprise au 
+                                    sol des bâtiments sur OpenStreetMap.</p>
+                            </div>
+                        </div>
+
+                        <div class="process-controls">
+                            <button class="btn-cyber btn-large btn-go" id="btnStartEmail" onclick="startProcessing('email_intel')">
+                                <span class="btn-text">► DÉMARRER L'ANALYSE DES E-MAILS</span>
+                            </button>
+                        </div>
+
+                        <div class="progress-container hidden" id="emailProgressContainer">
+                            <div class="progress-header">
+                                <span id="emailProgressLabel">ANALYSE...</span>
+                                <span id="emailProgressPercent">0%</span>
+                            </div>
+                            <div class="progress-bar-track">
+                                <div class="progress-bar-fill" id="emailProgressBarFill"></div>
+                                <div class="progress-bar-glow" id="emailProgressBarGlow"></div>
+                            </div>
+                        </div>
+
+                        <div class="terminal" id="emailTerminal">
+                            <div class="terminal-header">
+                                <span class="terminal-dot red"></span>
+                                <span class="terminal-dot yellow"></span>
+                                <span class="terminal-dot green"></span>
+                                <span class="terminal-title">JOURNAL DES COURRIELS DE EMAILS</span>
+                            </div>
+                            <div class="terminal-body" id="emailTerminalBody">
+                                <div class="terminal-line system">
+                                    [SYSTÈME] Téléchargez un fichier avec une colonne MAIL/email, puis appuyez sur DÉMARRER.
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="live-metrics" id="emailMetrics">
+                            <div class="metric-card">
+                                <div class="metric-value" id="emailMetricTotal">0</div>
+                                <div class="metric-label">TOTALE</div>
+                            </div>
+                            <div class="metric-card success">
+                                <div class="metric-value" id="emailMetricSuccess">0</div>
+                                <div class="metric-label">AVEC BÂTIMENT</div>
+                            </div>
+                            <div class="metric-card warning">
+                                <div class="metric-value" id="emailMetricPartial">0</div>
+                                <div class="metric-label">PARTIELLE</div>
+                            </div>
+                            <div class="metric-card info">
+                                <div class="metric-value" id="emailMetricFree">0</div>
+                                <div class="metric-label">COURRIEL GRATUIT</div>
+                            </div>
+                            <div class="metric-card danger">
+                                <div class="metric-value" id="emailMetricFailed">0</div>
+                                <div class="metric-label">ÉCHOUÉ</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- PANEL: Email Intelligence 2 -->
+            <section class="panel" id="panel-emailintel2">
+                <div class="panel-header">
+                    <div class="panel-title">
+                        <span class="title-accent">07b</span>
+                        <h2>EMAIL DE RENSEIGNEMENTS 2</h2>
+                    </div>
+                    <div class="panel-badge">RECHERCHE D'ENTREPRISE</div>
+                </div>
+
+                <div class="card glow-card">
+                    <div class="card-inner">
+                        <div class="phone-info">
+                            <div class="info-box">
+                                <span class="info-icon">
+                                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                        <path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/>
+                                        <polyline points="22,6 12,13 2,6"/>
+                                        <path d="M16 12l5 5m0-5l-5 5"/>
+                                    </svg>
+                                </span>
+                                <p>Utilise les adresses électroniques pour <b>identifier les entreprises</b>. Extrait le nom de 
+                                    domaine, recherche dans le registre des entreprises français une entreprise correspondante et 
+                                    renvoie les informations complètes sur l'entreprise (SIRET, adresse, activité, employés). 
+                                    Fonctionne avec <b>uniquement une colonne EMAIL</b> — aucune autre colonne n'est nécessaire. 
+                                    Récupère également les données du bâtiment si les coordonnées sont disponibles.</p>
+                            </div>
+                        </div>
+
+                        <div class="process-controls">
+                            <button class="btn-cyber btn-large btn-go" id="btnStartEmail2" onclick="startProcessing('email_intel2')">
+                                <span class="btn-text">► COMMENCER LA RECHERCHE D'ENTREPRISES PAR E-MAIL</span>
+                            </button>
+                        </div>
+
+                        <div class="progress-container hidden" id="email2ProgressContainer">
+                            <div class="progress-header">
+                                <span id="email2ProgressLabel">ANALYSE...</span>
+                                <span id="email2ProgressPercent">0%</span>
+                            </div>
+                            <div class="progress-bar-track">
+                                <div class="progress-bar-fill" id="email2ProgressBarFill"></div>
+                                <div class="progress-bar-glow" id="email2ProgressBarGlow"></div>
+                            </div>
+                        </div>
+
+                        <div class="terminal" id="email2Terminal">
+                            <div class="terminal-header">
+                                <span class="terminal-dot red"></span>
+                                <span class="terminal-dot yellow"></span>
+                                <span class="terminal-dot green"></span>
+                                <span class="terminal-title">JOURNAL DE RECHERCHE D'ENTREPRISE PAR E-MAIL</span>
+                            </div>
+                            <div class="terminal-body" id="email2TerminalBody">
+                                <div class="terminal-line system">
+                                    [SYSTÈME] Téléchargez un fichier avec une colonne email, puis appuyez sur DÉMARRER.
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="live-metrics" id="email2Metrics">
+                            <div class="metric-card">
+                                <div class="metric-value" id="email2MetricTotal">0</div>
+                                <div class="metric-label">TOTALE</div>
+                            </div>
+                            <div class="metric-card success">
+                                <div class="metric-value" id="email2MetricFound">0</div>
+                                <div class="metric-label">ENTREPRISE TROUVÉE</div>
+                            </div>
+                            <div class="metric-card warning">
+                                <div class="metric-value" id="email2MetricBuilding">0</div>
+                                <div class="metric-label">AVEC BÂTIMENT</div>
+                            </div>
+                            <div class="metric-card info">
+                                <div class="metric-value" id="email2MetricPartial">0</div>
+                                <div class="metric-label">AUCUN BÂTIMENT</div>
+                            </div>
+                            <div class="metric-card danger">
+                                <div class="metric-value" id="email2MetricFailed">0</div>
+                                <div class="metric-label">INTROUVABLE</div>
+                            </div>
+                        </div>
+
+                        <div class="progress-container hidden" id="phonegatherEnhanceProgressContainer">
+                            <div class="progress-header">
+                                <span id="phonegatherEnhanceProgressLabel" style="color: var(--accent-purple);">CARTES D'AMÉLIORATION...</span>
+                                <span id="phonegatherEnhanceProgressPercent" style="color: var(--accent-purple);">0%</span>
+                            </div>
+                            <div class="progress-bar-track">
+                                <div class="progress-bar-fill" id="phonegatherEnhanceProgressBarFill" style="background: var(--accent-purple); box-shadow: 0 0 10px var(--accent-purple);"></div>
+                            </div>
+                        </div>
+
+                        <div class="terminal" id="phonegatherEnhanceTerminal">
+                            <div class="terminal-header" style="border-bottom-color: rgba(139, 92, 246, 0.3);">
+                                <span class="terminal-dot" style="background: var(--accent-purple);"></span>
+                                <span class="terminal-title" style="color: var(--accent-purple);">JOURNAL DE RECHERCHE INVERSE</span>
+                            </div>
+                            <div class="terminal-body" id="phonegatherEnhanceTerminalBody" style="min-height: 150px;">
+                                <div class="terminal-line system">
+                                    [SYSTÈME] Exécutez d'abord la collecte initiale. Cliquez ensuite sur Améliorer pour croiser les données.
+                                </div>
+                            </div>
+                        </div>
+
+                    </div>
+                </div>
+            </section>
+
+            <!--POSTAL-CODE SEARCH-->
+            <section class="panel" id="panel-postal">
+                <div class="panel-header">
+                    <div class="panel-title">
+                        <span class="title-accent">08</span>
+                        <h2>RECHERCHE POSTALE</h2>
+                    </div>
+                    <div class="panel-badge" id="postalBadge">SCAN DE ZONE</div>
+                </div>
+
+                <div class="card glow-card">
+                    <div class="card-inner">
+                        <div class="phone-info">
+                            <div class="info-box">
+                                <span class="info-icon">
+                                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                        <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path>
+                                        <circle cx="12" cy="10" r="3"></circle>
+                                    </svg>
+                                </span>
+                                <p>Saisissez un code postal français pour analyser la zone via le <b>Registre du Commerce et 
+                                    des Sociétés</b>. Récupère instantanément les principales entités enregistrées, leurs 
+                                    adresses et les SIRET associés à cette zone.</p>
+                            </div>
+                        </div>
+
+                        <div class="phone-search-bar">
+                            <div class="search-input-wrapper">
+                                <span class="search-prefix">📍</span>
+                                <textarea id="postalSearchInput" class="input-cyber postal-input" 
+                                          placeholder="Postalcode?" 
+                                          rows="1" maxlength="10"></textarea>
+                            </div>
+                            <button class="btn-cyber btn-large btn-go" id="btnPostalSearch" onclick="postalSearch()">
+                                <span class="btn-text">ZONE DE RECHERCHE</span>
+                            </button>
+                        </div>
+
+                        <div class="phone-searching hidden" id="postalSearching">
+                            <div class="search-spinner"></div>
+                            <span id="postalSearchStatus">Numérisation de la zone postale...</span>
+                        </div>
+
+                        <div class="phone-results-area hidden" id="postalResultsArea">
+                            <div class="phone-results-header">
+                                <h3 id="postalResultTitle">ENTITÉS DE ZONE</h3>
+                                <div style="display: flex; gap: 16px; align-items: center;">
+                                    
+                                    <div class="toggle-wrapper" style="display: flex; align-items: center; gap: 8px;">
+                                        <span id="lblInstant" style="font-family: var(--font-mono); font-size: 10px; color: var(--accent-cyan); transition: var(--transition);">INSTANTANÉE</span>
+                                        <label class="switch-cyber">
+                                            <input type="checkbox" id="postalMeasureToggle">
+                                            <span class="slider round"></span>
+                                        </label>
+                                        <span id="lblMeasured" style="font-family: var(--font-mono); font-size: 10px; color: var(--text-dim); transition: var(--transition);">MESURÉE</span>
+                                    </div>
+
+                                    <div id="postalPagination" class="hidden" style="display: flex; align-items: center; gap: 8px; border-left: 1px solid var(--border-color); padding-left: 16px;">
+                                        <button class="btn-cyber" id="btnPostalPrev" onclick="postalChangePage(-1)" style="padding: 4px 10px; min-width: auto; font-size: 14px;">&lt;</button>
+                                        <span id="postalPageInfo" style="font-family: var(--font-mono); font-size: 11px; color: var(--accent-cyan); letter-spacing: 1px;">1 / 1</span>
+                                        <button class="btn-cyber" id="btnPostalNext" onclick="postalChangePage(1)" style="padding: 4px 10px; min-width: auto; font-size: 14px;">&gt;</button>
+                                    </div>
+                                    <span class="phone-result-badge" id="postalResultBadge">—</span>
+                                </div>
+                            </div>
+
+                            <div class="postal-results-grid" id="postalResultsGrid">
+                                </div>
+                        </div>
+
+                        <div class="terminal" id="postalTerminal" style="margin-top: 24px;">
+                            <div class="terminal-header">
+                                <span class="terminal-dot red"></span>
+                                <span class="terminal-dot yellow"></span>
+                                <span class="terminal-dot green"></span>
+                                <span class="terminal-title">JOURNAL DE NUMÉRISATION POSTALE</span>
+                                <button class="terminal-clear-btn" onclick="clearTerminal('postalTerminalBody')" title="Clear log">✕</button>
+                            </div>
+                            <div class="terminal-body" id="postalTerminalBody">
+                                <div class="terminal-line system">
+                                    [SYSTÈME] Ready. Enter a postal code to scan the zone.
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- PANEL: Results -->
+            <section class="panel" id="panel-results">
+                <div class="panel-header">
+                    <div class="panel-title">
+                        <span class="title-accent">09</span>
+                        <h2>RÉSULTATS</h2>
+                    </div>
+                    <div class="panel-badge" id="resultsBadge">AUCUNE DONNÉE</div>
+                </div>
+
+                <div class="card glow-card" id="resultsCard">
+                    <div class="card-inner">
+                        <div class="results-placeholder" id="resultsPlaceholder">
+                            <div class="placeholder-icon">📊</div>
+                            <h3>AUCUN RÉSULTAT POUR L'INSTANT</h3>
+                            <p>Traitez d'abord vos données pour voir les résultats ici..</p>
+                        </div>
+
+                        <div class="results-content hidden" id="resultsContent">
+                            <!-- Summary stats row -->
+                            <div class="results-summary" id="resultsSummary"></div>
+
+                            <!-- Download section -->
+                            <div class="download-section">
+                                <button class="btn-cyber btn-large btn-download" id="btnDownload" onclick="downloadResults()">
+                                    <span class="btn-text">⬇ TÉLÉCHARGER LE RAPPORT EXCEL</span>
+                                </button>
+                                <span class="download-filename" id="downloadFilename">—</span>
+                            </div>
+
+                            <!-- Results table -->
+                            <div class="preview-table-wrapper results-table-wrapper">
+                                <table class="data-table" id="resultsTable">
+                                    <thead id="resultsHead"></thead>
+                                    <tbody id="resultsBody"></tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+        </div>
+    </main>
+
+    <!-- Session ID (hidden) -->
+    <input type="hidden" id="sessionId" value="">
+
+    <script src="{{ url_for('static', filename='js/app.js') }}"></script>
+</body>
+</html>

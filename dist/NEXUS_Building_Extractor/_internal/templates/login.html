@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>NEXUS // Portail d'Accès</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;500;700;900&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+    <style>
+        body { display: flex; justify-content: center; align-items: center; height: 100vh; margin: 0; overflow: hidden; }
+        .login-box {
+            background: rgba(15, 23, 42, 0.8);
+            border: 1px solid var(--accent-blue);
+            padding: 40px;
+            width: 400px;
+            box-shadow: 0 0 20px rgba(56, 189, 248, 0.2);
+            backdrop-filter: blur(10px);
+        }
+        .login-header { text-align: center; margin-bottom: 30px; }
+        .login-header h1 { color: var(--text-bright); font-family: 'Orbitron', sans-serif; letter-spacing: 2px; }
+        .login-header span { color: var(--accent-blue); font-family: 'Share Tech Mono', monospace; }
+        .input-group { margin-bottom: 20px; }
+        .input-group label { display: block; color: var(--accent-blue); margin-bottom: 5px; font-family: 'Share Tech Mono', monospace; }
+        .error-msg { color: #EF4444; font-family: 'Share Tech Mono', monospace; text-align: center; margin-bottom: 15px; border: 1px solid #EF4444; padding: 10px; background: rgba(239, 68, 68, 0.1); }
+    </style>
+</head>
+<body>
+    <div class="bg-grid"></div>
+    <div class="scanline"></div>
+
+    <div class="login-box">
+        <div class="login-header">
+            <h1 style="margin: 0;">NEXUS</h1>
+            <span>// ACCÈS SÉCURISÉ</span>
+        </div>
+
+        {% if error %}
+        <div class="error-msg">[ERREUR] {{ error }}</div>
+        {% endif %}
+
+        <form method="POST" action="/login">
+            <div class="input-group">
+                <label>IDENTIFIANT</label>
+                <input type="text" name="username" class="cyber-input" required autocomplete="off">
+            </div>
+            <div class="input-group">
+                <label>MOT DE PASSE</label>
+                <input type="password" name="password" class="cyber-input" required>
+            </div>
+            <button type="submit" class="btn-cyber btn-large" style="width: 100%; margin-top: 10px;">
+                <span class="btn-text">INITIALISER LA CONNEXION</span>
+            </button>
+        </form>
+    </div>
+</body>
+</html>
